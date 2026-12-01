@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CV &amp; PDF Tools</title>
+<script src="cvt-pdf-lib.min.js"></script>
+<style>
+  :root{ --ink:#1c2230; --bg:#f4f5fa; --card:#fff; --main:#3b3f9e; --main-d:#2a2d73; --accent:#e0a526; --line:#d9dcea; --red:#b3261e; --ok:#2a7a2a; }
+  *{box-sizing:border-box;}
+  body{ margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; padding-bottom:30px; }
+  header{ background:var(--main-d); color:#fff; padding:16px 14px 12px; text-align:center; border-bottom:4px solid var(--accent); }
+  header h1{ margin:0; font-size:20px; } header p{ margin:3px 0 0; font-size:12.5px; opacity:.85; }
+  .wrap{ max-width:760px; margin:0 auto; padding:12px; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
+  .card h2{ margin:0 0 8px; font-size:15px; color:var(--main-d); }
+  .hint{ font-size:12px; color:#666b80; margin:6px 0 0; line-height:1.45; }
+  .btn{ border:0; border-radius:8px; padding:11px 14px; font-size:14px; font-weight:700; cursor:pointer; margin:4px 4px 0 0; }
+  .btn-p{ background:var(--main-d); color:#fff; } .btn-s{ background:#e7e8f3; color:var(--ink); } .btn-a{ background:var(--accent); color:#1c2230; } .btn-d{ background:#fff; color:var(--red); border:1px solid var(--red); }
+  .btn:disabled{ opacity:.5; }
+  .tabs{ display:flex; gap:6px; margin-bottom:12px; }
+  .tabs button{ flex:1; padding:11px 6px; font-size:14px; font-weight:700; border:1px solid var(--line); background:#fff; border-radius:8px; color:var(--ink); cursor:pointer; }
+  .tabs button.on{ background:var(--main-d); color:#fff; border-color:var(--main-d); }
+  .file{ display:flex; align-items:center; gap:6px; padding:8px 4px; border-bottom:1px solid #eceef6; font-size:13px; }
+  .file .nm{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .file .sz{ color:#666b80; font-size:11.5px; white-space:nowrap; }
+  .file button{ border:1px solid var(--line); background:#fff; border-radius:6px; padding:6px 9px; font-size:14px; cursor:pointer; }
+  label{ display:block; font-size:12px; font-weight:700; margin:10px 0 3px; color:#444a63; }
+  input[type=text],input[type=number],textarea{ width:100%; font-size:16px; padding:9px; border:1px solid var(--line); border-radius:8px; font-family:inherit; }
+  textarea{ min-height:96px; resize:vertical; }
+  .row2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media(max-width:520px){ .row2{ grid-template-columns:1fr; } }
+  #msg{ font-size:13px; margin:8px 0 0; min-height:18px; }
+  .ok{ color:var(--ok); font-weight:700; } .bad{ color:var(--red); font-weight:700; }
+  .bar{ height:8px; background:#e3e5f2; border-radius:5px; overflow:hidden; margin-top:8px; display:none; } .bar i{ display:block; height:100%; width:0; background:var(--main); transition:width .2s; }
+  .pill{ display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; background:rgba(255,255,255,.18); margin-top:6px; }
+  .photo{ width:70px; height:86px; object-fit:cover; border:1px solid var(--line); border-radius:6px; display:none; margin-top:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>CV &amp; PDF Tools</h1>
+  <p>Make a CV, merge PDFs and shrink them to 2 MB — all on your phone, no upload to any server</p>
+  <span class="pill" id="net">…</span>
+</header>
+<div class="wrap">
+
+  <div class="card">
+    <h2>1. My documents</h2>
+    <p class="hint" style="margin-top:0;">Add your old CV, certificates, letters (PDF) and photos of documents (JPG / PNG). They are used by both tools below.</p>
+    <input type="file" id="pick" accept="application/pdf,image/*" multiple style="display:none;">
+    <button class="btn btn-p" onclick="document.getElementById('pick').click()">+ Add PDFs / photos</button>
+    <button class="btn btn-d" id="btn-clear" onclick="clearFiles()">Remove all</button>
+    <div id="files"></div>
+    <p class="hint" id="files-hint">No documents added yet.</p>
+  </div>
+
+  <div class="tabs">
+    <button id="tab-merge" class="on" onclick="showTab('merge')">Merge &amp; compress</button>
+    <button id="tab-cv" onclick="showTab('cv')">CV maker</button>
+  </div>
+
+  <!-- ================= MERGE ================= -->
+  <div id="pane-merge">
+    <div class="card">
+      <h2>2. Merge into one PDF and make it small</h2>
+      <p class="hint" style="margin-top:0;">The files are joined in the order shown above (use ▲ ▼ to move them). Photos become pages.</p>
+      <label for="target">Maximum size (MB)</label>
+      <input type="number" id="target" value="2" min="0.2" step="0.1" inputmode="decimal" style="max-width:140px;">
+      <p class="hint">If the merged file is already under the limit it is left as it is (text stays selectable). If it is too big, each page is turned into a picture and squeezed until it fits — the text then cannot be selected or copied.</p>
+      <button class="btn btn-p" id="btn-merge" onclick="doMerge()">Merge &amp; compress</button>
+      <div class="bar" id="bar"><i id="bar-i"></i></div>
+      <div id="msg"></div>
+      <div id="result"></div>
+    </div>
+  </div>
+
+  <!-- ================= CV ================= -->
+  <div id="pane-cv" style="display:none;">
+    <div class="card">
+      <h2>2. Fill the CV from my documents</h2>
+      <p class="hint" style="margin-top:0;">This reads the text inside the PDFs you added (for example your old CV) and fills the empty boxes below. <b>Always read and correct the boxes</b> — it cannot read photos or scans without internet, so type those details yourself.</p>
+      <button class="btn btn-a" onclick="autoFill()">Read my PDFs &amp; fill the CV</button>
+      <div id="msg2"></div>
+    </div>
+
+    <div class="card">
+      <h2>3. Personal details</h2>
+      <div class="row2">
+        <div><label>Full name</label><input type="text" id="c-name"></div>
+        <div><label>Position / title wanted</label><input type="text" id="c-title"></div>
+        <div><label>Phone</label><input type="text" id="c-phone"></div>
+        <div><label>Email</label><input type="text" id="c-email"></div>
+        <div><label>Address</label><input type="text" id="c-address"></div>
+        <div><label>Date of birth</label><input type="text" id="c-dob"></div>
+        <div><label>Nationality</label><input type="text" id="c-nation"></div>
+        <div><label>Passport photo (optional)</label><input type="file" id="c-photo" accept="image/*"><img id="photo-prev" class="photo" alt=""></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>4. CV sections</h2>
+      <p class="hint" style="margin-top:0;">Leave a box empty and that section is left out of the CV. Put a blank line between entries (for example between two jobs) so each one stays together on the page. Start a line with - for a bullet point.</p>
+      <label>Profile / career objective</label><textarea id="c-profile"></textarea>
+      <label>Employment history</label><textarea id="c-work" placeholder="2019 - Present  Poultry Supervisor, CPL&#10;- Manage breeder farm and hatchery&#10;&#10;2015 - 2019  Assistant, ..."></textarea>
+      <label>Education &amp; qualifications</label><textarea id="c-edu"></textarea>
+      <label>Skills</label><textarea id="c-skills"></textarea>
+      <label>Training &amp; certificates</label><textarea id="c-train"></textarea>
+      <label>Referees</label><textarea id="c-ref"></textarea>
+      <label style="font-weight:400;"><input type="checkbox" id="c-attach" checked> Put my added certificates / photos after the CV when I use "CV + my documents"</label>
+    </div>
+
+    <div class="card">
+      <h2>5. Make the CV</h2>
+      <button class="btn btn-p" onclick="makeCV(false)">Make CV PDF</button>
+      <button class="btn btn-s" onclick="makeCV(true)">CV + my documents (merged &amp; compressed)</button>
+      <button class="btn btn-d" onclick="clearCV()">Clear CV boxes</button>
+      <div id="msg3"></div>
+      <div id="result3"></div>
+      <p class="hint">Your CV boxes are saved on this phone automatically, so you can come back and edit them.</p>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as pdfjsLib from "./cvt-pdf.min.mjs";
+pdfjsLib.GlobalWorkerOptions.workerSrc = "./cvt-pdf.worker.min.mjs";
+const { PDFDocument, StandardFonts, rgb } = PDFLib;
+const $ = id => document.getElementById(id);
+
+// ---------------- helpers ----------------
+function fmtSize(b){ return b >= 1048576 ? (b/1048576).toFixed(2) + " MB" : Math.max(1, Math.round(b/1024)) + " KB"; }
+function todayName(){ const t = new Date(); return String(t.getDate()).padStart(2,"0") + " " + String(t.getMonth()+1).padStart(2,"0") + " " + t.getFullYear(); }
+function setMsg(id, text, cls){ const e = $(id); e.textContent = text; e.className = cls || ""; }
+function progress(p){ const b = $("bar"); b.style.display = "block"; $("bar-i").style.width = Math.round(p*100) + "%"; }
+function download(bytes, name){
+  const url = URL.createObjectURL(new Blob([bytes], { type:"application/pdf" }));
+  const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 60000);
+}
+function showResult(boxId, bytes, name, note){
+  const url = URL.createObjectURL(new Blob([bytes], { type:"application/pdf" }));
+  $(boxId).innerHTML = '<p class="ok" style="margin:10px 0 4px;">Ready: ' + name + " — " + fmtSize(bytes.length) + "</p>"
+    + (note ? '<p class="hint">' + note + "</p>" : "")
+    + '<a class="btn btn-p" style="display:inline-block;text-decoration:none;" href="' + url + '" download="' + name + '">Download PDF</a>'
+    + ' <a class="btn btn-s" style="display:inline-block;text-decoration:none;" href="' + url + '" target="_blank">Open</a>';
+}
+
+// ---------------- document list ----------------
+let files = [];   // { name, size, kind:"pdf"|"img", file }
+function renderFiles(){
+  const box = $("files"); box.innerHTML = "";
+  files.forEach((f,i)=>{
+    const d = document.createElement("div"); d.className = "file";
+    d.innerHTML = '<span class="nm"></span><span class="sz">' + (f.kind === "pdf" ? "PDF" : "Photo") + " · " + fmtSize(f.size) + "</span>"
+      + '<button data-a="up">▲</button><button data-a="dn">▼</button><button data-a="rm">✕</button>';
+    d.querySelector(".nm").textContent = (i+1) + ". " + f.name;
+    d.querySelectorAll("button").forEach(b=>b.onclick = ()=>{
+      const a = b.dataset.a;
+      if(a === "rm") files.splice(i,1);
+      else if(a === "up" && i > 0) [files[i-1], files[i]] = [files[i], files[i-1]];
+      else if(a === "dn" && i < files.length-1) [files[i+1], files[i]] = [files[i], files[i+1]];
+      renderFiles();
+    });
+    box.appendChild(d);
+  });
+  $("files-hint").textContent = files.length ? files.length + " document(s). Total " + fmtSize(files.reduce((s,f)=>s+f.size,0)) + "." : "No documents added yet.";
+}
+$("pick").addEventListener("change", e=>{
+  Array.from(e.target.files).forEach(f=>{
+    const isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+    const isImg = /^image\//.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);
+    if(isPdf) files.push({ name:f.name, size:f.size, kind:"pdf", file:f });
+    else if(isImg) files.push({ name:f.name, size:f.size, kind:"img", file:f });
+  });
+  e.target.value = ""; renderFiles();
+});
+window.clearFiles = ()=>{ if(files.length && !confirm("Remove all added documents from this list? (Your original files are not deleted.)")) return; files = []; renderFiles(); };
+window.showTab = t=>{
+  $("pane-merge").style.display = t === "merge" ? "" : "none"; $("pane-cv").style.display = t === "cv" ? "" : "none";
+  $("tab-merge").className = t === "merge" ? "on" : ""; $("tab-cv").className = t === "cv" ? "on" : "";
+};
+
+// ---------------- merge ----------------
+async function imageToJpeg(file, maxDim, q){
+  const bmp = await createImageBitmap(file, { imageOrientation:"from-image" });
+  const k = Math.min(1, maxDim / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width*k); c.height = Math.round(bmp.height*k);
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(bmp, 0, 0, c.width, c.height);
+  if(bmp.close) bmp.close();
+  const blob = await new Promise(r=>c.toBlob(r, "image/jpeg", q));
+  return { bytes:new Uint8Array(await blob.arrayBuffer()), w:c.width, h:c.height };
+}
+async function addImagePage(doc, file){
+  const j = await imageToJpeg(file, 1800, 0.82);
+  const img = await doc.embedJpg(j.bytes);
+  const land = j.w > j.h, PW = land ? 841.89 : 595.28, PH = land ? 595.28 : 841.89, m = 24;
+  const k = Math.min((PW-2*m)/j.w, (PH-2*m)/j.h), w = j.w*k, h = j.h*k;
+  const page = doc.addPage([PW, PH]); page.drawImage(img, { x:(PW-w)/2, y:(PH-h)/2, width:w, height:h });
+}
+async function mergeList(list, onStep){
+  const out = await PDFDocument.create();
+  for(let i = 0; i < list.length; i++){
+    const it = list[i]; onStep(i, list.length, it.name);
+    if(it.kind === "pdf"){
+      const bytes = it.bytes || new Uint8Array(await it.file.arrayBuffer());
+      const src = await PDFDocument.load(bytes, { ignoreEncryption:true });
+      const pages = await out.copyPages(src, src.getPageIndices()); pages.forEach(p=>out.addPage(p));
+    } else await addImagePage(out, it.file);
+  }
+  return await out.save();
+}
+const jpegBlob = (canvas, q)=>new Promise(r=>canvas.toBlob(r, "image/jpeg", q));
+async function squeeze(bytes, targetBytes, say){
+  const pdf = await pdfjsLib.getDocument({ data:bytes.slice() }).promise;
+  const n = pdf.numPages, base = n > 40 ? 1.0 : (n > 20 ? 1.2 : 1.5), pages = [];
+  for(let p = 1; p <= n; p++){
+    say("Reading page " + p + " of " + n + "…", p/n*0.4);
+    const pg = await pdf.getPage(p), v1 = pg.getViewport({ scale:1 }), v = pg.getViewport({ scale:base });
+    const c = document.createElement("canvas"); c.width = Math.round(v.width); c.height = Math.round(v.height);
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0,0,c.width,c.height);
+    await pg.render({ canvasContext:x, viewport:v }).promise; pg.cleanup();
+    pages.push({ c:c, w:v1.width, h:v1.height });
+  }
+  const tries = [[1,.8],[1,.65],[1,.5],[.85,.5],[.7,.45],[.6,.4],[.5,.35],[.4,.3],[.33,.25]];
+  let best = null;
+  for(let t = 0; t < tries.length; t++){
+    const sc = tries[t][0], q = tries[t][1], jpgs = []; let total = 0;
+    for(let i = 0; i < pages.length; i++){
+      say("Squeezing (try " + (t+1) + " of " + tries.length + ")… page " + (i+1) + "/" + pages.length, 0.4 + 0.5*(t/tries.length));
+      let src = pages[i].c;
+      if(sc !== 1){ const s = document.createElement("canvas"); s.width = Math.max(1,Math.round(src.width*sc)); s.height = Math.max(1,Math.round(src.height*sc)); s.getContext("2d").drawImage(src,0,0,s.width,s.height); src = s; }
+      const b = new Uint8Array(await (await jpegBlob(src, q)).arrayBuffer()); jpgs.push(b); total += b.length;
+    }
+    const last = t === tries.length - 1;
+    if(total * 1.03 + 3000 <= targetBytes || last){
+      const out = await PDFDocument.create();
+      for(let i = 0; i < jpgs.length; i++){ const im = await out.embedJpg(jpgs[i]); const pg = out.addPage([pages[i].w, pages[i].h]); pg.drawImage(im, { x:0, y:0, width:pages[i].w, height:pages[i].h }); }
+      const saved = await out.save(); best = saved;
+      if(saved.length <= targetBytes) break;
+    }
+  }
+  pages.length = 0;
+  return best;
+}
+async function mergeAndCompress(list, targetMB, say, boxId){
+  const target = Math.round(targetMB * 1048576);
+  say("Joining the files…", 0.02);
+  const merged = await mergeList(list, (i,n,name)=>say("Joining " + (i+1) + " of " + n + ": " + name, 0.02 + 0.05*i/n));
+  if(merged.length <= target) return { bytes:merged, note:"It was already under the limit, so only merging was needed. Text stays selectable." };
+  say("Merged size " + fmtSize(merged.length) + " is over the limit. Squeezing pages…", 0.1);
+  const small = await squeeze(merged, target, say);
+  const ok = small.length <= target;
+  return { bytes:small, ok:ok, note: ok ? "Pages were turned into pictures to reach the limit, so text cannot be selected or copied." : "Even at the lowest quality it is above the limit. Try removing some documents or a bigger limit." };
+}
+window.doMerge = async ()=>{
+  if(!files.length){ setMsg("msg","Add at least one PDF or photo first.","bad"); return; }
+  const mb = parseFloat($("target").value); if(!(mb > 0)){ setMsg("msg","Type a size in MB, for example 2.","bad"); return; }
+  $("btn-merge").disabled = true; $("result").innerHTML = "";
+  try{
+    const r = await mergeAndCompress(files, mb, (t,p)=>{ setMsg("msg", t); progress(p); }, "result");
+    progress(1); const name = todayName() + " Merged Documents.pdf";
+    setMsg("msg", r.ok === false ? "Done, but still over the limit." : "Done.", r.ok === false ? "bad" : "ok");
+    showResult("result", r.bytes, name, r.note);
+  }catch(e){ setMsg("msg","Could not finish: " + (e && e.message ? e.message : e) + ". A locked (password) PDF cannot be merged.","bad"); }
+  $("btn-merge").disabled = false;
+};
+
+// ---------------- CV: form memory ----------------
+const FIELDS = ["c-name","c-title","c-phone","c-email","c-address","c-dob","c-nation","c-profile","c-work","c-edu","c-skills","c-train","c-ref"];
+let photoData = "";
+function saveCV(){ try{ const o = { photo:photoData }; FIELDS.forEach(f=>o[f] = $(f).value); localStorage.setItem("cvt_form", JSON.stringify(o)); }catch(e){} }
+function loadCV(){
+  try{ const o = JSON.parse(localStorage.getItem("cvt_form")); if(!o) return; FIELDS.forEach(f=>{ if(o[f] !== undefined) $(f).value = o[f]; }); photoData = o.photo || ""; showPhoto(); }catch(e){}
+}
+function showPhoto(){ const p = $("photo-prev"); if(photoData){ p.src = photoData; p.style.display = "block"; } else p.style.display = "none"; }
+FIELDS.forEach(f=>$(f).addEventListener("input", saveCV));
+$("c-photo").addEventListener("change", async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  try{ const j = await imageToJpeg(f, 400, 0.85); let s = ""; j.bytes.forEach(b=>s += String.fromCharCode(b)); photoData = "data:image/jpeg;base64," + btoa(s); showPhoto(); saveCV(); }catch(err){ setMsg("msg3","Could not read that photo.","bad"); }
+});
+window.clearCV = ()=>{ if(!confirm("Clear all the CV boxes?")) return; FIELDS.forEach(f=>$(f).value = ""); photoData = ""; showPhoto(); saveCV(); };
+
+// ---------------- CV: read PDFs ----------------
+async function pdfLines(file){
+  const pdf = await pdfjsLib.getDocument({ data:new Uint8Array(await file.arrayBuffer()) }).promise, lines = [];
+  for(let p = 1; p <= pdf.numPages; p++){
+    const tc = await (await pdf.getPage(p)).getTextContent(), rows = [];
+    tc.items.forEach(it=>{ if(!it.str || !it.str.trim()) return; const y = it.transform[5], x = it.transform[4]; let r = rows.find(q=>Math.abs(q.y - y) < 3); if(!r){ r = { y:y, parts:[] }; rows.push(r); } r.parts.push({ x:x, s:it.str }); });
+    rows.sort((a,b)=>b.y - a.y).forEach(r=>{ r.parts.sort((a,b)=>a.x - b.x); lines.push(r.parts.map(q=>q.s).join(" ").replace(/\s+/g," ").trim()); });
+    lines.push("");
+  }
+  return lines;
+}
+const HEADS = [
+  ["profile",/^(personal\s+)?(profile|summary|career\s+(objective|summary)|objective|about\s+me)\b/i],
+  ["work",/^((employment|work|professional|career)\s*(history|experience|record)?|experience)\b/i],
+  ["edu",/^(education|academic|qualifications?)\b/i],
+  ["skills",/^(key\s+)?(skills|competenc(y|ies)|strengths)\b/i],
+  ["train",/^(training|certificates?|courses|achievements|awards)\b/i],
+  ["ref",/^(referees?|references?)\b/i],
+  ["personal",/^personal\s+(details|information|particulars|data)\b/i]
+];
+function headOf(line){
+  const t = line.replace(/[:\-–—_]+\s*$/,"").trim();
+  if(!t || t.length > 42) return null;
+  for(const h of HEADS) if(h[1].test(t) && t.split(/\s+/).length <= 5) return h[0];
+  return null;
+}
+function parseLines(lines){
+  const all = lines.join("\n"), out = {};
+  const em = all.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/); if(em) out.email = em[0];
+  let ph = null;
+  for(const l of lines){ if(/phone|mobile|tel|cell|contact/i.test(l)){ const m = l.match(/\+?\d[\d\s\-()]{6,}\d/); if(m){ ph = m[0].trim(); break; } } }
+  if(!ph){ const m = all.match(/(\+?675[\s-]?)?\b\d{4}[\s-]?\d{4}\b/); if(m) ph = m[0].trim(); }
+  if(ph) out.phone = ph;
+  const dob = all.match(/(date\s+of\s+birth|d\.?o\.?b\.?|born)\s*[:\-]?\s*([^\n]{4,30})/i); if(dob) out.dob = dob[2].trim();
+  const nat = all.match(/nationality\s*[:\-]?\s*([A-Za-z ]{3,25})/i); if(nat) out.nation = nat[1].trim().split(/\s{2,}/)[0];
+  const adr = all.match(/(address|residence|postal)\s*[:\-]?\s*([^\n]{5,70})/i); if(adr) out.address = adr[2].trim();
+  for(let i = 0; i < Math.min(lines.length, 10); i++){
+    const l = lines[i].replace(/curriculum vitae|resume|c\.?v\.?/ig,"").trim();
+    if(l && l.length < 45 && /^[A-Za-z][A-Za-z.' -]+$/.test(l) && l.split(/\s+/).length >= 2 && l.split(/\s+/).length <= 5 && !headOf(l)){ out.name = l; break; }
+  }
+  let cur = null; const sec = {};
+  lines.forEach(l=>{
+    const h = headOf(l);
+    if(h){ cur = h; sec[cur] = sec[cur] || []; return; }
+    if(cur) sec[cur].push(l);
+  });
+  Object.keys(sec).forEach(k=>{
+    let t = sec[k].join("\n");
+    if(k === "work" || k === "edu" || k === "train") t = t.replace(/\n(?=(19|20)\d{2}\b)/g,"\n\n");   // a new year at the start of a line = a new entry
+    out[k] = t.replace(/\n{3,}/g,"\n\n").trim();
+  });
+  if(out.personal){
+    const g = (re)=>{ const m = out.personal.match(re); return m ? m[1].trim() : ""; };
+    if(!out.dob){ const v = g(/(?:date\s+of\s+birth|d\.?o\.?b\.?)\s*[:\-]?\s*([^\n]+)/i); if(v) out.dob = v; }
+    if(!out.nation){ const v = g(/nationality\s*[:\-]?\s*([^\n]+)/i); if(v) out.nation = v; }
+    if(!out.address){ const v = g(/address\s*[:\-]?\s*([^\n]+)/i); if(v) out.address = v; }
+  }
+  return out;
+}
+window.autoFill = async ()=>{
+  const pdfs = files.filter(f=>f.kind === "pdf");
+  if(!pdfs.length){ setMsg("msg2","Add at least one PDF (for example your old CV) in step 1.","bad"); return; }
+  setMsg("msg2","Reading…");
+  try{
+    const got = {}; let none = 0;
+    for(const f of pdfs){
+      const lines = await pdfLines(f.file);
+      if(lines.join("").trim().length < 30){ none++; continue; }
+      const r = parseLines(lines);
+      Object.keys(r).forEach(k=>{ if(got[k] === undefined && r[k]) got[k] = r[k]; });
+    }
+    const map = { name:"c-name", phone:"c-phone", email:"c-email", address:"c-address", dob:"c-dob", nation:"c-nation", profile:"c-profile", work:"c-work", edu:"c-edu", skills:"c-skills", train:"c-train", ref:"c-ref" };
+    let filled = 0;
+    Object.keys(map).forEach(k=>{ const el = $(map[k]); if(got[k] && !el.value.trim()){ el.value = got[k]; filled++; } });
+    saveCV();
+    if(!filled) setMsg("msg2", none === pdfs.length ? "These PDFs have no readable text (they look like scans or photos). Type the details in the boxes below." : "Nothing new was found, or the boxes were already filled.", "bad");
+    else setMsg("msg2", "Filled " + filled + " box(es). Scroll down and check every box — corrections are normal." + (none ? " " + none + " PDF(s) had no readable text." : ""), "ok");
+  }catch(e){ setMsg("msg2","Could not read the PDF: " + (e && e.message ? e.message : e), "bad"); }
+};
+
+// ---------------- CV: build the PDF ----------------
+async function buildCV(){
+  const doc = await PDFDocument.create();
+  const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const okSet = new Set(reg.getCharacterSet());
+  const clean = s=>Array.from(String(s).replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,"-").replace(/\t/g,"  ")).map(ch=>okSet.has(ch.codePointAt(0)) ? ch : (ch === "\n" ? " " : "?")).join("");
+  const PW = 595.28, PH = 841.89, M = 42, CW = PW - 2*M, INK = rgb(.11,.13,.19), MAIN = rgb(.16,.18,.45), GREY = rgb(.38,.4,.5);
+  let page = doc.addPage([PW,PH]), y = PH - M;
+  const wrap = (txt, font, size, width)=>{
+    const words = clean(txt).split(/\s+/).filter(Boolean), lines = []; let cur = "";
+    words.forEach(w=>{ const t = cur ? cur + " " + w : w; if(font.widthOfTextAtSize(t,size) <= width) cur = t; else { if(cur) lines.push(cur); cur = w; } });
+    if(cur) lines.push(cur); return lines;
+  };
+  const newPage = ()=>{ page = doc.addPage([PW,PH]); y = PH - M; };
+  // header
+  const name = $("c-name").value.trim(), title = $("c-title").value.trim();
+  let photoImg = null;
+  if(photoData){ try{ const b = Uint8Array.from(atob(photoData.split(",")[1]), c=>c.charCodeAt(0)); photoImg = await doc.embedJpg(b); }catch(e){} }
+  const textW = photoImg ? CW - 80 : CW;
+  page.drawRectangle({ x:0, y:PH-96, width:PW, height:96, color:MAIN });
+  page.drawText(clean(name || "CURRICULUM VITAE"), { x:M, y:PH-44, size:24, font:bold, color:rgb(1,1,1), maxWidth:textW });
+  if(title) page.drawText(clean(title), { x:M, y:PH-64, size:12.5, font:reg, color:rgb(.93,.93,.98) });
+  const contact = [$("c-phone").value, $("c-email").value, $("c-address").value].map(s=>s.trim()).filter(Boolean).join("   |   ");
+  if(contact) page.drawText(clean(contact), { x:M, y:PH-82, size:9, font:reg, color:rgb(.93,.93,.98), maxWidth:textW });
+  if(photoImg) page.drawImage(photoImg, { x:PW-M-62, y:PH-90, width:62, height:80 });
+  y = PH - 96 - 22;
+  const meta = [["Date of birth",$("c-dob").value],["Nationality",$("c-nation").value]].filter(m=>m[1].trim());
+  if(meta.length){
+    const line = meta.map(m=>m[0] + ": " + m[1].trim()).join("      ");
+    page.drawText(clean(line), { x:M, y:y, size:9.5, font:reg, color:GREY, maxWidth:CW }); y -= 20;
+  }
+  const FS = 10, LH = 13.2;
+  const blockLines = (block)=>{
+    const out = [];
+    block.split("\n").forEach(raw=>{
+      const t = raw.trim(); if(!t) return;
+      const isB = /^[-*•]\s+/.test(t), body = t.replace(/^[-*•]\s+/,"");
+      const lines = wrap(body, reg, FS, CW - (isB ? 12 : 0));
+      lines.forEach((l,i)=>out.push({ t:l, bullet:isB && i === 0, ind:isB }));
+    });
+    return out;
+  };
+  const drawBlock = (ls)=>{
+    ls.forEach(l=>{
+      if(y < M + LH){ newPage(); }
+      if(l.bullet) page.drawText("•", { x:M+2, y:y, size:FS, font:reg, color:INK });
+      page.drawText(l.t, { x:M + (l.ind ? 12 : 0), y:y, size:FS, font:reg, color:INK });
+      y -= LH;
+    });
+    y -= 6;
+  };
+  const section = (head, text)=>{
+    const t = text.trim(); if(!t) return;
+    const blocks = t.split(/\n\s*\n/).map(blockLines).filter(b=>b.length);
+    if(!blocks.length) return;
+    const need = 30 + blocks[0].length*LH;
+    if(y - need < M) newPage();
+    y -= 4;
+    page.drawText(clean(head).toUpperCase(), { x:M, y:y, size:11.5, font:bold, color:MAIN }); y -= 4;
+    page.drawLine({ start:{x:M,y:y}, end:{x:PW-M,y:y}, thickness:1, color:rgb(.75,.77,.9) }); y -= 15;
+    blocks.forEach(b=>{
+      const h = b.length*LH + 6;
+      if(h <= PH - 2*M && y - h < M) newPage();   // keep one entry together on one page
+      drawBlock(b);
+    });
+    y -= 6;
+  };
+  section("Profile", $("c-profile").value);
+  section("Employment history", $("c-work").value);
+  section("Education & qualifications", $("c-edu").value);
+  section("Skills", $("c-skills").value);
+  section("Training & certificates", $("c-train").value);
+  section("Referees", $("c-ref").value);
+  return await doc.save();
+}
+window.makeCV = async (withDocs)=>{
+  if(!$("c-name").value.trim() && !$("c-work").value.trim()){ setMsg("msg3","Type at least your name (and your work or education) first.","bad"); return; }
+  setMsg("msg3","Making the CV…"); $("result3").innerHTML = ""; saveCV();
+  try{
+    const cvBytes = await buildCV();
+    const person = $("c-name").value.trim().replace(/[^A-Za-z0-9 ]/g,"").replace(/\s+/g," ");
+    if(!withDocs){ setMsg("msg3","Done.","ok"); showResult("result3", cvBytes, todayName() + " " + (person ? person + " " : "") + "CV.pdf", "Check it on screen before you send it."); return; }
+    const list = [{ name:"CV", kind:"pdf", bytes:cvBytes }].concat($("c-attach").checked ? files : []);
+    const mb = parseFloat($("target").value) || 2;
+    const r = await mergeAndCompress(list, mb, (t,p)=>setMsg("msg3", t), "result3");
+    setMsg("msg3", r.ok === false ? "Done, but still over " + mb + " MB." : "Done.", r.ok === false ? "bad" : "ok");
+    showResult("result3", r.bytes, todayName() + " " + (person ? person + " " : "") + "CV and Documents.pdf", r.note);
+  }catch(e){ setMsg("msg3","Could not finish: " + (e && e.message ? e.message : e), "bad"); }
+};
+
+// ---------------- offline ----------------
+function net(){ $("net").textContent = navigator.onLine ? "Online — works offline too after the first visit" : "Offline mode"; }
+window.addEventListener("online", net); window.addEventListener("offline", net); net();
+if("serviceWorker" in navigator && /^https?:/.test(location.protocol)){
+  navigator.serviceWorker.register("cv-tools-sw.js").catch(()=>{});
+}
+loadCV(); renderFiles();
+</script>
+</body>
+</html>
